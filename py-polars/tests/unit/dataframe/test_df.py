@@ -1070,6 +1070,47 @@ def test_is_nan_null_series() -> None:
     assert_frame_equal(result, expected)
 
 
+def test_is_not_nan_null_series() -> None:
+    df = pl.DataFrame({"a": pl.Series([None, None, None], dtype=pl.Null)})
+    direct = df.select(pl.col("a").is_not_nan())
+    expected = pl.DataFrame({"a": pl.Series([None, None, None], dtype=pl.Boolean)})
+    assert_frame_equal(direct, expected)
+
+    inverted = df.lazy().select((~pl.col("a").is_nan()).alias("a"))
+    optimized = inverted.collect()
+    assert_frame_equal(optimized, direct)
+    assert_frame_equal(
+        optimized,
+        inverted.collect(optimizations=pl.QueryOptFlags.none()),
+    )
+
+
+def test_is_not_nan_null_literal() -> None:
+    direct = pl.select(pl.lit(None, dtype=pl.Null).is_not_nan().alias("a"))
+    expected = pl.DataFrame({"a": pl.Series([None], dtype=pl.Boolean)})
+    assert_frame_equal(direct, expected)
+
+    inverted = pl.LazyFrame({"seed": [0]}).select(
+        (~pl.lit(None, dtype=pl.Null).is_nan()).alias("a")
+    )
+    optimized = inverted.collect()
+    assert_frame_equal(optimized, direct)
+    assert_frame_equal(
+        optimized,
+        inverted.collect(optimizations=pl.QueryOptFlags.none()),
+    )
+
+
+def test_is_not_nan_float_series() -> None:
+    df = pl.DataFrame({"a": pl.Series([1.0, np.nan, None], dtype=pl.Float64)})
+    direct = df.select(pl.col("a").is_not_nan())
+    expected = pl.DataFrame({"a": pl.Series([True, False, None])})
+    assert_frame_equal(direct, expected)
+
+    inverted = df.lazy().select((~pl.col("a").is_nan()).alias("a")).collect()
+    assert_frame_equal(inverted, direct)
+
+
 def test_len() -> None:
     df = pl.DataFrame({"nrs": [1, 2, 3]})
     assert cast("int", df.select(pl.col("nrs").len()).item()) == 3

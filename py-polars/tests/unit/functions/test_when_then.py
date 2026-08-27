@@ -137,6 +137,33 @@ def test_nested_when_then_and_wildcard_expansion_6284() -> None:
     }
 
 
+def test_when_then_nested_null_predicate() -> None:
+    df = pl.DataFrame(
+        {
+            "a": [None, 1.0, -1.0, None],
+            "b": [True, True, True, False],
+        }
+    )
+
+    nested = (
+        pl.when(pl.col("a") >= 0)
+        .then(pl.col("a"))
+        .otherwise(pl.when("b").then(-2.0).otherwise(-1.0))
+    )
+    chained = (
+        pl.when(pl.col("a") >= 0).then(pl.col("a")).when("b").then(-2.0).otherwise(-1.0)
+    )
+
+    result = df.select(nested.alias("nested"), chained.alias("chained"))
+    expected = pl.DataFrame(
+        {
+            "nested": [-2.0, 1.0, -2.0, -1.0],
+            "chained": [-2.0, 1.0, -2.0, -1.0],
+        }
+    )
+    assert_frame_equal(result, expected)
+
+
 def test_list_zip_with_logical_type() -> None:
     df = pl.DataFrame(
         {
